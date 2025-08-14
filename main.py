@@ -6,6 +6,7 @@ Main application entry point
 
 import sys
 import json
+import os
 from datetime import datetime
 from typing import Optional
 
@@ -25,6 +26,18 @@ class MealPlannerApp:
         self.history_manager = MealHistoryManager()
         self.recipe_parser = RecipeParser()
         self.google_client = GoogleAPIClient()
+    
+    def _is_file_path(self, path: str) -> bool:
+        """Check if the input is a file path rather than a URL"""
+        # Check if it's a local file that exists
+        if os.path.isfile(path):
+            return True
+        
+        # Check if it looks like a file path (has file extension and doesn't start with http)
+        if '.' in os.path.basename(path) and not path.startswith(('http://', 'https://')):
+            return True
+            
+        return False
     
     def generate_meal_plan(self, user_prompt: Optional[str] = None, force: bool = False) -> dict:
         """Generate a complete meal plan and shopping list"""
@@ -60,15 +73,20 @@ class MealPlannerApp:
         
         return meal_plan
     
-    def add_recipe(self, url: str, name: Optional[str] = None) -> bool:
-        """Parse a recipe from URL and add to database"""
-        print(f"🔍 Parsing recipe from: {url}")
+    def add_recipe(self, url_or_file: str, name: Optional[str] = None) -> bool:
+        """Parse a recipe from URL or text file and add to database"""
+        print(f"🔍 Parsing recipe from: {url_or_file}")
         
-        # Parse recipe
-        parsed_recipe = self.recipe_parser.parse_recipe(url)
+        # Check if it's a file path or URL
+        if self._is_file_path(url_or_file):
+            # Parse text file
+            parsed_recipe = self.recipe_parser.parse_recipe_txt(url_or_file)
+        else:
+            # Parse URL
+            parsed_recipe = self.recipe_parser.parse_recipe(url_or_file)
         
         if not parsed_recipe:
-            print("❌ Could not parse recipe from URL")
+            print("❌ Could not parse recipe")
             return False
         
         recipe_name = name or parsed_recipe.get('name', 'Unknown Recipe')
@@ -190,7 +208,7 @@ def print_usage():
 USAGE:
     python main.py init                     - Initialize Google Sheets database structure
     python main.py plan [--force] [prompt] - Generate meal plan with optional custom prompt
-    python main.py add-recipe <url>         - Add recipe from URL to database
+    python main.py add-recipe <url|file>    - Add recipe from URL or text file to database
     python main.py history                  - Show meal history and recommendations
     python main.py validate                 - Validate system setup
 

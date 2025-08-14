@@ -3,6 +3,7 @@ from bs4 import BeautifulSoup
 import json
 import re
 import hashlib
+import os
 from datetime import datetime
 from typing import Dict, List, Optional
 from urllib.parse import urlparse
@@ -49,6 +50,38 @@ class RecipeParser:
 
         except Exception as e:
             print(f"Error parsing recipe {url}: {e}")
+            return None
+
+    def parse_recipe_txt(self, file_path: str) -> Optional[Dict]:
+        """Parse a recipe from a text file using AI to extract structured data"""
+        try:
+            # If it's just a filename, look in the recipes folder
+            if not os.path.dirname(file_path):
+                recipes_dir = os.path.join(os.getcwd(), 'recipes')
+                file_path = os.path.join(recipes_dir, file_path)
+            
+            # Check if file exists
+            if not os.path.isfile(file_path):
+                print(f"Recipe file not found: {file_path}")
+                if not os.path.dirname(file_path):
+                    print("💡 Tip: Place recipe files in the 'recipes/' folder")
+                return None
+            
+            # Read the text file
+            with open(file_path, 'r', encoding='utf-8') as f:
+                recipe_text = f.read()
+            
+            if not recipe_text.strip():
+                print(f"Recipe file {file_path} is empty")
+                return None
+
+            print(f"📄 Reading recipe from: {file_path}")
+            
+            # Use AI to parse the recipe text
+            return self._ai_parse_recipe(recipe_text, file_path)
+
+        except Exception as e:
+            print(f"Error parsing recipe file {file_path}: {e}")
             return None
 
     def _extract_recipe_text(self, soup: BeautifulSoup) -> str:
