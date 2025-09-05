@@ -607,6 +607,16 @@ class GoogleAPIClient:
                     }
                 })
             
+            # Create Staple Ingredients sheet if it doesn't exist
+            if 'Staple Ingredients' not in existing_sheets:
+                requests.append({
+                    'addSheet': {
+                        'properties': {
+                            'title': 'Staple Ingredients'
+                        }
+                    }
+                })
+            
             # Execute sheet creation if needed
             if requests:
                 self.sheets_service.spreadsheets().batchUpdate(
@@ -623,6 +633,9 @@ class GoogleAPIClient:
             
             # Add headers and sample data to Family Preferences
             self._add_family_preferences_headers()
+            
+            # Add headers to Staple Ingredients
+            self._add_staple_ingredients_headers()
             
             return True
             
@@ -705,3 +718,116 @@ class GoogleAPIClient:
                 print("✅ Added Family Preferences headers and sample data")
         except:
             pass
+    
+    def _add_staple_ingredients_headers(self):
+        """Add headers and sample data to Staple Ingredients sheet"""
+        headers = ['name', 'category', 'quantity', 'unit', 'active']
+        sample_data = [
+            headers,
+            ['milk', 'Dairy & Eggs', '1', 'gallon', 'TRUE'],
+            ['bread', 'Bakery', '1', 'loaf', 'TRUE'],
+            ['bananas', 'Produce', '1', 'bunch', 'TRUE'],
+            ['eggs', 'Dairy & Eggs', '1', 'dozen', 'TRUE']
+        ]
+        
+        try:
+            result = self.sheets_service.spreadsheets().values().get(
+                spreadsheetId=Config.RECIPE_SHEET_ID,
+                range='Staple Ingredients!A1:E5'
+            ).execute()
+            
+            if not result.get('values'):
+                self.sheets_service.spreadsheets().values().update(
+                    spreadsheetId=Config.RECIPE_SHEET_ID,
+                    range='Staple Ingredients!A1:E5',
+                    valueInputOption='RAW',
+                    body={'values': sample_data}
+                ).execute()
+                print("✅ Added Staple Ingredients headers and sample data")
+        except:
+            pass
+    
+    def get_staple_ingredients(self) -> List[Dict[str, str]]:
+        """Fetch active staple ingredients from Google Sheets"""
+        try:
+            sheet = self.sheets_service.spreadsheets()
+            result = sheet.values().get(
+                spreadsheetId=Config.RECIPE_SHEET_ID,
+                range='Staple Ingredients!A:E'
+            ).execute()
+            
+            values = result.get('values', [])
+            if len(values) < 2:
+                return []
+            
+            headers = values[0]
+            staples = []
+            
+            for row in values[1:]:
+                if len(row) >= 5 and row[4].upper() == 'TRUE':  # active column
+                    staples.append({
+                        'name': row[0],
+                        'category': row[1],
+                        'quantity': row[2],
+                        'unit': row[3],
+                        'active': row[4]
+                    })
+            
+            return staples
+            
+        except HttpError as error:
+            print(f"Error fetching staple ingredients: {error}")
+            return []
+    
+    def add_staple_ingredient(self, name: str, category: str, quantity: str, unit: str, active: bool = True) -> bool:
+        """Add a staple ingredient to the sheet"""
+        try:
+            row = [name, category, quantity, unit, str(active).upper()]
+            body = {'values': [row]}
+            
+            sheet = self.sheets_service.spreadsheets()
+            result = sheet.values().append(
+                spreadsheetId=Config.RECIPE_SHEET_ID,
+                range='Staple Ingredients!A:E',
+                valueInputOption='RAW',
+                body=body
+            ).execute()
+            
+            return True
+            
+        except HttpError as error:
+            print(f"Error adding staple ingredient: {error}")
+            return False
+    
+    def update_staple_ingredient_status(self, name: str, active: bool) -> bool:
+        """Update the active status of a staple ingredient"""
+        try:
+            # Get current data to find the row
+            sheet = self.sheets_service.spreadsheets()
+            result = sheet.values().get(
+                spreadsheetId=Config.RECIPE_SHEET_ID,
+                range='Staple Ingredients!A:E'
+            ).execute()
+            
+            values = result.get('values', [])
+            if len(values) < 2:
+                return False
+            
+            # Find the row with matching name
+            for i, row in enumerate(values[1:], start=2):  # start=2 for 1-indexed, skip header
+                if len(row) >= 1 and row[0].lower() == name.lower():
+                    # Update the active column (column E)
+                    update_range = f'Staple Ingredients!E{i}'
+                    sheet.values().update(
+                        spreadsheetId=Config.RECIPE_SHEET_ID,
+                        range=update_range,
+                        valueInputOption='RAW',
+                        body={'values': [[str(active).upper()]]}
+                    ).execute()
+                    return True
+            
+            return False  # Ingredient not found
+            
+        except HttpError as error:
+            print(f"Error updating staple ingredient: {error}")
+            return False

@@ -20,6 +20,10 @@ class ShoppingListGenerator:
         # Extract all ingredients from the meal plan
         all_ingredients = self._extract_ingredients_from_meal_plan(meal_plan)
 
+        # Add staple ingredients
+        staple_ingredients = self._get_staple_ingredients()
+        all_ingredients.extend(staple_ingredients)
+
         # Consolidate similar ingredients
         consolidated_ingredients = self._consolidate_ingredients(all_ingredients)
 
@@ -63,6 +67,31 @@ class ShoppingListGenerator:
                 all_ingredients.extend(ingredients)
 
         return all_ingredients
+
+    def _get_staple_ingredients(self) -> List[Dict]:
+        """Get active staple ingredients from Google Sheets"""
+        staple_ingredients = []
+
+        try:
+            staples = self.google_client.get_staple_ingredients()
+
+            for staple in staples:
+                staple_ingredients.append({
+                    'name': staple['name'],
+                    'quantity': staple['quantity'],
+                    'unit': staple['unit'],
+                    'category': staple['category'],
+                    'recipe_name': 'Staple Item',
+                    'day': 'weekly',
+                    'meal_type': 'staple',
+                    'target_servings': 1,
+                    'is_staple': True
+                })
+
+        except Exception as e:
+            print(f"Warning: Could not fetch staple ingredients: {e}")
+
+        return staple_ingredients
 
     def _get_recipe_ingredients(self, recipe_url: str, target_servings: int,
                               cached_ingredients: Optional[str] = None) -> List[Dict]:
@@ -286,6 +315,7 @@ class ShoppingListGenerator:
             'Meat & Seafood': [],
             'Dairy & Eggs': [],
             'Pantry & Dry Goods': [],
+            'Refrigerated': [],
             'Frozen': [],
             'Bakery': [],
             'Other': []

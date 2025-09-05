@@ -1,0 +1,13 @@
+Name: Cheese & Ham Toasties
+Cuisine: English
+Servings: 2
+Prep Time: 5 minutes
+Cook Time: 5 minutes
+Difficulty: Easy
+Meal Type: Quick, Comfort
+Dietary Tags: Special
+
+Ingredients:
+- 1 block cheese
+- 1 packet of ham
+- 1 loaf of brown sliced bread

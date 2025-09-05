@@ -1,0 +1,11 @@
+Name: Takeaway / Meal out
+Cuisine: International
+Servings: 2
+Prep Time: 10 minutes
+Cook Time: 0 minutes
+Difficulty: Easy
+Meal Type: Dinner
+Dietary Tags: Quick, Special
+
+Ingredients:
+

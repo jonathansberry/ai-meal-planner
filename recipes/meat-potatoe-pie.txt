@@ -1,0 +1,17 @@
+Name: Meat & Potatoe Pie
+Cuisine: English
+Servings: 2
+Prep Time: 45 minutes
+Cook Time: 90 minutes
+Difficulty: Hard
+Meal Type: Dinner
+Dietary Tags: Special, Weekend, Comfort
+
+Ingredients:
+- 500g stewing steak
+- 750g potatos, sliced
+- 200g plain flour
+- 100g butter
+- 1 bottle beer
+- 1 can beef stock
+- 1 packet marrofat peas

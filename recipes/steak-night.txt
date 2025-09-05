@@ -1,0 +1,18 @@
+Name: Steak Night
+Cuisine: English
+Servings: 2
+Prep Time: 45 minutes
+Cook Time: 90 minutes
+Difficulty: Hard
+Meal Type: Dinner
+Dietary Tags: Special, Weekend
+
+Ingredients:
+- 2 steaks
+- 1 packet of posh green veg
+- 2 potatos, chipped
+- 8 mushrooms, sliced
+- 1 pot of double cream
+- 1 onion
+- 100g plain flour
+- 2 cloves of garlic

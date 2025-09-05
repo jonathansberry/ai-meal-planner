@@ -1,0 +1,14 @@
+Name: Supermarket Stir Fry
+Cuisine: Chinese
+Servings: 2
+Prep Time: 5 minutes
+Cook Time: 5 minutes
+Difficulty: Easy
+Meal Type: Quick
+Dietary Tags: Healthy
+
+Ingredients:
+- 1 packet of stir fry veg (category: produce)
+- 1 packet of stir fry sauce (category: produce)
+- 1 packet of stir fry fresh noodles (category: produce)
+- 1 packet of stir fry protein (category: refrigerated)

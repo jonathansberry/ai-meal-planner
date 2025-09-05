@@ -39,7 +39,85 @@ class MealPlannerApp:
             
         return False
     
-    def generate_meal_plan(self, user_prompt: Optional[str] = None, force: bool = False) -> dict:
+    def _interactive_meal_plan_review(self, meal_plan: dict, original_prompt: Optional[str] = None, week_offset: int = 0) -> dict:
+        """Interactive review and feedback system for meal plans"""
+        current_plan = meal_plan
+        
+        # Check if we're in an interactive terminal
+        if not sys.stdin.isatty():
+            print("\n⏩ Non-interactive mode detected, auto-confirming meal plan")
+            return current_plan
+        
+        while True:
+            # Display current meal plan
+            self._display_meal_plan_for_review(current_plan)
+            
+            print("\n" + "="*60)
+            print("📝 MEAL PLAN REVIEW")
+            print("="*60)
+            print("Options:")
+            print("  ✅ [c] Confirm and continue to shopping list")
+            print("  🔄 [r] Request changes to the meal plan")
+            print("  ❌ [q] Quit without saving")
+            
+            try:
+                choice = input("\nYour choice (c/r/q): ").lower().strip()
+            except EOFError:
+                print("\n⏩ Auto-confirming meal plan")
+                return current_plan
+            
+            if choice in ['c', 'confirm', '']:
+                print("✅ Meal plan confirmed!")
+                return current_plan
+            
+            elif choice in ['q', 'quit']:
+                print("❌ Meal plan cancelled")
+                exit(0)
+            
+            elif choice in ['r', 'request', 'change']:
+                try:
+                    feedback = input("\n💭 What changes would you like to make? ")
+                except EOFError:
+                    print("\n⏩ No feedback provided, confirming current plan")
+                    return current_plan
+                    
+                if feedback.strip():
+                    print(f"🔄 Applying your feedback: {feedback}")
+                    
+                    # Generate revised meal plan using conversation history
+                    print("🤖 AI is revising the meal plan based on your feedback...")
+                    revised_plan = self.meal_planner.generate_meal_plan_with_feedback(
+                        feedback, current_plan, force=True, week_offset=week_offset
+                    )
+                    current_plan = revised_plan
+                else:
+                    print("⚠️  No feedback provided, keeping current plan")
+            
+            else:
+                print("❌ Invalid choice. Please enter 'c', 'r', or 'q'")
+    
+    def _display_meal_plan_for_review(self, meal_plan: dict):
+        """Display meal plan in a clear format for review"""
+        print(f"\n🍽️  MEAL PLAN REVIEW - Week of {meal_plan['week_start']}")
+        print("=" * 60)
+        
+        for day, meals in meal_plan['meals'].items():
+            if day in ['planning_notes', 'ingredient_synergies', 'prep_workflow']:
+                continue
+            
+            print(f"\n📅 {day.title()}:")
+            for meal_type, meal_info in meals.items():
+                print(f"  • {meal_type.title()}: {meal_info.get('name', 'Unknown')}")
+                if meal_info.get('notes'):
+                    print(f"    📝 {meal_info['notes']}")
+        
+        # Show planning notes if available
+        if meal_plan['meals'].get('planning_notes'):
+            print(f"\n📋 Planning Notes:")
+            print(f"   {meal_plan['meals']['planning_notes']}")
+    
+    
+    def generate_meal_plan(self, user_prompt: Optional[str] = None, force: bool = False, week_offset: int = 0) -> dict:
         """Generate a complete meal plan and shopping list"""
         print("🍽️  Generating AI-powered meal plan...")
         
@@ -47,11 +125,14 @@ class MealPlannerApp:
             print(f"📝 User request: {user_prompt}")
         
         # Generate meal plan
-        meal_plan = self.meal_planner.generate_meal_plan(user_prompt, force=force)
+        meal_plan = self.meal_planner.generate_meal_plan(user_prompt, force=force, week_offset=week_offset)
+        
+        # Interactive review process
+        final_meal_plan = self._interactive_meal_plan_review(meal_plan, user_prompt, week_offset)
         
         # Save to history
         print("💾 Saving meal plan to Google Sheets...")
-        history_saved = self.meal_planner.save_meal_plan_to_history(meal_plan)
+        history_saved = self.meal_planner.save_meal_plan_to_history(final_meal_plan)
         if history_saved:
             print("✅ Meal plan saved to history")
         else:
@@ -59,7 +140,7 @@ class MealPlannerApp:
         
         # Generate shopping list
         print("🛒 Generating consolidated shopping list...")
-        shopping_list, doc_id = self.shopping_generator.generate_shopping_list(meal_plan)
+        shopping_list, doc_id = self.shopping_generator.generate_shopping_list(final_meal_plan)
         
         if doc_id:
             doc_url = f"https://docs.google.com/document/d/{doc_id}/edit"
@@ -206,11 +287,11 @@ def print_usage():
 🍽️  AI-Powered Meal Planner
 
 USAGE:
-    python main.py init                     - Initialize Google Sheets database structure
-    python main.py plan [--force] [prompt] - Generate meal plan with optional custom prompt
-    python main.py add-recipe <url|file>    - Add recipe from URL or text file to database
-    python main.py history                  - Show meal history and recommendations
-    python main.py validate                 - Validate system setup
+    python main.py init                           - Initialize Google Sheets database structure
+    python main.py plan [--force] [--week N] [prompt] - Generate meal plan with optional custom prompt
+    python main.py add-recipe <url|file>          - Add recipe from URL or text file to database
+    python main.py history                        - Show meal history and recommendations
+    python main.py validate                       - Validate system setup
 
 EXAMPLES:
     python main.py init
@@ -219,6 +300,9 @@ EXAMPLES:
     python main.py plan "Vegetarian week except Friday dinner"
     python main.py plan "Easy meals this week, I'm working late Mon-Wed"
     python main.py plan --force "Test shopping list generation"
+    python main.py plan --week 1 "Plan for next week"
+    python main.py plan --week 2 "Plan for the week after next"
+    python main.py plan --week 1 --force "Override next week's plan"
     python main.py add-recipe https://example.com/recipe
     python main.py history
     python main.py validate
@@ -248,20 +332,37 @@ def main():
             # Parse arguments for plan command
             args = sys.argv[2:]
             force = False
+            week_offset = 0
             user_prompt_parts = []
             
-            for arg in args:
-                if arg == "--force":
+            i = 0
+            while i < len(args):
+                if args[i] == "--force":
                     force = True
+                elif args[i] == "--week":
+                    if i + 1 < len(args):
+                        try:
+                            week_offset = int(args[i + 1])
+                            i += 1  # Skip the week number argument
+                        except ValueError:
+                            print(f"❌ Invalid week offset: {args[i + 1]}. Must be a number.")
+                            return
+                    else:
+                        print("❌ --week requires a number (e.g., --week 1)")
+                        return
                 else:
-                    user_prompt_parts.append(arg)
+                    user_prompt_parts.append(args[i])
+                i += 1
             
             user_prompt = " ".join(user_prompt_parts) if user_prompt_parts else None
             
             if force:
                 print("⚠️  Force mode: Will clear conflicting meal history entries")
             
-            meal_plan = app.generate_meal_plan(user_prompt, force=force)
+            if week_offset > 0:
+                print(f"📅 Planning for week {week_offset + 1} (starting {week_offset} weeks from now)")
+            
+            meal_plan = app.generate_meal_plan(user_prompt, force=force, week_offset=week_offset)
             
             # Display results
             print(f"\n🍽️  MEAL PLAN - Week of {meal_plan['week_start']}")
@@ -273,9 +374,7 @@ def main():
                 
                 print(f"\n📅 {day.title()}:")
                 for meal_type, meal_info in meals.items():
-                    servings = meal_info.get('servings', Config.FAMILY_SIZE)
-                    servings_text = f" (serves {servings})" if servings != Config.FAMILY_SIZE else ""
-                    print(f"  {meal_type.title()}: {meal_info.get('name', 'Unknown')}{servings_text}")
+                    print(f"  {meal_type.title()}: {meal_info.get('name', 'Unknown')}")
                     if meal_info.get('notes'):
                         print(f"    📝 {meal_info['notes']}")
             

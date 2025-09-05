@@ -59,24 +59,24 @@ class RecipeParser:
             if not os.path.dirname(file_path):
                 recipes_dir = os.path.join(os.getcwd(), 'recipes')
                 file_path = os.path.join(recipes_dir, file_path)
-            
+
             # Check if file exists
             if not os.path.isfile(file_path):
                 print(f"Recipe file not found: {file_path}")
                 if not os.path.dirname(file_path):
                     print("💡 Tip: Place recipe files in the 'recipes/' folder")
                 return None
-            
+
             # Read the text file
             with open(file_path, 'r', encoding='utf-8') as f:
                 recipe_text = f.read()
-            
+
             if not recipe_text.strip():
                 print(f"Recipe file {file_path} is empty")
                 return None
 
             print(f"📄 Reading recipe from: {file_path}")
-            
+
             # Use AI to parse the recipe text
             return self._ai_parse_recipe(recipe_text, file_path)
 
@@ -143,7 +143,7 @@ Parse the following recipe text and extract structured data. Return a JSON objec
             "unit": "unit of measurement extracted from quantity (e.g., 'g', 'kg', 'cups', 'tbsp', 'lbs', 'oz', 'ml', 'l', 'large', 'medium', 'cloves', 'sprigs') or empty string if none",
             "name": "ingredient name (normalized, e.g., 'yellow onions' -> 'onions')",
             "prep": "preparation method (e.g., 'diced', 'chopped', 'minced') or empty string",
-            "category": "one of: 'Produce', 'Meat & Seafood', 'Dairy & Eggs', 'Pantry & Dry Goods', 'Frozen', 'Bakery', 'Other'"
+            "category": "one of: 'Produce', 'Meat & Seafood', 'Dairy & Eggs', 'Refrigerated', 'Pantry & Dry Goods', 'Frozen', 'Bakery', 'Other'"
         }}
     ],
     "instructions": ["step 1", "step 2", "..."],
@@ -161,6 +161,7 @@ Guidelines:
 - Normalize ingredient names (remove brand names, simplify descriptions)
 - Convert time expressions to minutes (e.g., "1 hour 30 minutes" -> 90)
 - Handle ranges in quantities (e.g., "2-3 cups" -> "2-3")
+- IMPORTANT: For takeaways, meals out, or other meals without ingredients, return an empty ingredients array []
 - IMPORTANT: Separate quantity and unit properly:
   * "200g flour" -> quantity: "200", unit: "g"
   * "2 tbsp olive oil" -> quantity: "2", unit: "tbsp"
@@ -239,8 +240,8 @@ Recipe text:
             # Cache ingredients as JSON string for Google Sheets
             parsed_recipe['ingredients_cached'] = json.dumps(parsed_recipe['ingredients'])
 
-            # Validate required fields
-            if not parsed_recipe.get('name') or not parsed_recipe.get('ingredients'):
+            # Validate required fields (ingredients can be empty for takeaways/meals out)
+            if not parsed_recipe.get('name'):
                 return None
 
             return parsed_recipe

@@ -1,0 +1,15 @@
+Name: Chicken with Leeks
+Cuisine:
+Servings: 2
+Prep Time: 20 minutes
+Cook Time: 30 minutes
+Difficulty: Medium
+Meal Type: Dinner
+Dietary Tags: Midweek
+
+Ingredients:
+- 1 pot of creme fraiche
+- 2 leeks, sliced
+- 2 chicken breasts, diced
+- 1 packet, fresh corriander
+- 2 cups of Bulgar wheat

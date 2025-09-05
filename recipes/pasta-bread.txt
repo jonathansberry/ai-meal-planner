@@ -1,0 +1,13 @@
+Name: Quick Pasta & Bread
+Cuisine: Italian
+Servings: 2
+Prep Time: 5 minutes
+Cook Time: 5 minutes
+Difficulty: Easy
+Meal Type: Quick, Comfort
+Dietary Tags: Special
+
+Ingredients:
+- 1 packet of premade filled pasta
+- 1 pot of premade pasta sauce
+- 1 premade garlic pizza bread

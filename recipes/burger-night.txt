@@ -1,0 +1,17 @@
+Name: Burger Night
+Cuisine: American
+Servings: 2
+Prep Time: 60 minutes
+Cook Time: 30 minutes
+Difficulty: Hard
+Meal Type: Dinner
+Dietary Tags: Weekend, Special, comfort
+
+Ingredients:
+- 500g beef mince
+- 2 onion
+- 1 clove garlic
+- 2 brioche buns
+- 1 tomato
+- 1 bag of salad
+- 1 selection of burger toppings (e.g. cheese, bacon, relish)
