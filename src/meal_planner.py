@@ -75,11 +75,11 @@ class MealPlanner:
 
         return meal_plan_with_meta
 
-    def generate_meal_plan_with_feedback(self, feedback: str, previous_meal_plan: Dict, 
+    def generate_meal_plan_with_feedback(self, feedback: str, previous_meal_plan: Dict,
                                          force: bool = False, week_offset: int = 0) -> Dict[str, Any]:
         """Generate a revised meal plan based on user feedback using conversation history"""
-        
-        # Load data from Google Sheets  
+
+        # Load data from Google Sheets
         recipes_df = self.google_client.get_recipe_data()
         history_df = self.google_client.get_meal_history()
         preferences = self.google_client.get_family_preferences()
@@ -106,7 +106,7 @@ class MealPlanner:
 
         # Get conversation history from previous meal plan
         conversation_history = previous_meal_plan.get('conversation_history', [])
-        
+
         # Generate revised meal plan using conversation history
         meal_plan, updated_conversation = self._ai_generate_meal_plan(
             available_recipes, preferences, feedback, prompt_analysis, conversation_history
@@ -157,7 +157,8 @@ Extract and return a JSON object with:
 {{
     "cooldown_overrides": ["recipe_id1", "recipe_id2"],
     "required_recipes": [
-        {{"recipe_id": "123", "day": "sunday", "meal": "dinner", "servings": 8, "reason": "special occasion"}}
+        {{"recipe_id": "123", "day": "sunday", "meal": "dinner", "servings": 8, "reason": "special occasion"}},
+        {{"recipe_id": "takeaway_meal_out_id", "day": "friday", "meal": "dinner", "servings": 4, "reason": "user requested takeaway"}}
     ],
     "excluded_recipes": ["recipe_id3"],
     "special_constraints": ["vegetarian week", "easy weeknight meals", "kid-friendly"],
@@ -174,7 +175,9 @@ IMPORTANT INSTRUCTIONS:
 - When a user requests specific ingredients (like "fish with chorizo"), look for recipes containing those ingredients and put them in required_recipes, NOT excluded_recipes
 - If user mentions specific meals for specific days ("Friday evening", "Sunday lunch"), create required_recipes entries for those days
 - Only exclude recipes that the user explicitly says they don't want
-- When user says "meal out" or "takeaway", use the takeaway_meal_out recipe ID from the available recipes
+- CRITICAL: When user says "takeaway", "meal out", "eating out", or similar terms, they are referring to the "Takeaway / Meal out" recipe in the database - find this recipe ID and add it to required_recipes for the specified day/meal
+- Look for recipe names containing "Takeaway" or "Meal out" when user mentions these terms
+- Do NOT interpret "takeaway" or "meal out" as meaning "skip this meal" or "don't plan this day"
 - Be generous in interpretation - extract any relevant constraints, preferences, or special requests.
 """
 
@@ -286,6 +289,17 @@ IMPORTANT INSTRUCTIONS:
         for _, recipe in recipes_df.iterrows():
             recipe_list.append(f"ID: {recipe.get('recipe_id', '')}, Name: {recipe.get('name', '')}")
         return "\n".join(recipe_list[:50])  # Limit to prevent token overflow
+
+    def _find_takeaway_recipe_id(self, recipes_df: pd.DataFrame) -> Optional[str]:
+        """Find the recipe ID for the takeaway/meal out recipe"""
+        takeaway_recipe = recipes_df[
+            recipes_df['name'].str.contains('takeaway|meal out', case=False, na=False) |
+            recipes_df['name'].str.contains('Takeaway / Meal out', case=False, na=False)
+        ]
+        
+        if not takeaway_recipe.empty:
+            return str(takeaway_recipe.iloc[0]['recipe_id'])
+        return None
 
     def _get_recent_history_summary(self, history_df: pd.DataFrame) -> str:
         """Get recent meal history for context"""
@@ -473,6 +487,12 @@ STANDING WEEKLY DEFAULTS:
 - Friday dinner should be "Takeaway / Meal out" by default, but user has explicitly requested otherwise in this case
 - Follow user's specific meal requests exactly as specified
 
+IMPORTANT NOTE ABOUT "TAKEAWAY" AND "MEAL OUT":
+- These terms refer to the actual recipe called "Takeaway / Meal out" in your database
+- When user says "takeaway on Friday" they mean USE the "Takeaway / Meal out" recipe for Friday
+- When user says "meal out on Sunday lunch" they mean USE the "Takeaway / Meal out" recipe for Sunday lunch  
+- Do NOT interpret these as "skip this meal" or "don't plan this day"
+
 FAMILY SIZE: {Config.FAMILY_SIZE}
 COOLDOWN PERIOD: {Config.COOLDOWN_WEEKS} weeks (recipes won't repeat within this period)
 
@@ -518,7 +538,7 @@ CRITICAL REMINDERS:
 - You MUST include ALL days and meals from the MEAL SCHEDULE above
 - If user mentions specific preferences for certain days, apply those preferences but still plan ALL other days too
 - Complete weekly meal planning is required - never skip days or meals
-- Only include days/meals that appear in the MEAL SCHEDULE above."""
+"""
 
         return base_prompt
 
@@ -587,10 +607,10 @@ Please create a meal plan that thoughtfully addresses ALL of these requirements 
             recipe_id = required.get('recipe_id')
             day = required.get('day')
             meal = required.get('meal')
-            
+
             # Handle case where meal is a list (e.g., ["lunch", "dinner"])
             meals_to_check = [meal] if isinstance(meal, str) else meal
-            
+
             for meal_type in meals_to_check:
                 if day in meal_plan and meal_type in meal_plan[day]:
                     current_recipe = meal_plan[day][meal_type].get('recipe_id')
@@ -683,7 +703,7 @@ Please create a meal plan that thoughtfully addresses ALL of these requirements 
 
     def _get_next_friday(self, week_offset: int = 0) -> datetime:
         """Get the date of the current or upcoming Friday to start the meal planning week
-        
+
         Args:
             week_offset: Number of weeks to offset from the current/next Friday (0 = current/next, 1 = following week, etc.)
         """
